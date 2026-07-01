@@ -1,14 +1,51 @@
 # tf-atom-iam-instance-profile-aws
 
+> Terraform atom that provisions an AWS IAM instance profile for EC2 role assumption, named and tagged via tf-label.
+
 [![CI](https://github.com/PlatformStackPulse/tf-atom-iam-instance-profile-aws/actions/workflows/ci.yml/badge.svg)](https://github.com/PlatformStackPulse/tf-atom-iam-instance-profile-aws/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/PlatformStackPulse/tf-atom-iam-instance-profile-aws)](https://github.com/PlatformStackPulse/tf-atom-iam-instance-profile-aws/releases)
 ![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.6.0-blueviolet)
 
 ---
 
-## Purpose
+Terraform atom that creates an **AWS IAM instance profile** so an EC2 instance
+can assume an IAM role. The profile name is derived from the
+[tf-label](https://github.com/PlatformStackPulse/tf-label) naming convention
+(`namespace-environment-stage-name`), giving every profile a consistent,
+globally-unique identifier and standard tags.
 
-Terraform atom: AWS IAM Instance Profile - creates an instance profile for EC2 role assumption
+## Features
+
+- **Single-purpose atom** — wraps `aws_iam_instance_profile` with sane defaults.
+- **Consistent naming & tagging** via the `tf-label` `module.this` context (namespace / stage / name / attributes).
+- **Toggleable** — set `enabled = false` to create no resources (all outputs become `null`).
+- **Configurable path** — place the profile under a custom IAM path (defaults to `/`).
+- **Validated inputs** — `role_name` and `path` are regex-validated at plan time.
+- **Rich outputs** — profile `arn`, `id`, and `name` for wiring into launch templates / EC2 instances.
+
+## Usage
+
+```hcl
+module "instance_profile" {
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-iam-instance-profile-aws.git?ref=v1.0.0"
+
+  # tf-label context
+  namespace = "eg"
+  stage     = "prod"
+  name      = "app"
+
+  # required: the IAM role this profile grants to EC2
+  role_name = aws_iam_role.app.name
+
+  # optional
+  path = "/"
+}
+
+resource "aws_instance" "app" {
+  # ...
+  iam_instance_profile = module.instance_profile.instance_profile_name
+}
+```
 
 ## Module Documentation
 
@@ -71,3 +108,22 @@ Terraform atom: AWS IAM Instance Profile - creates an instance profile for EC2 r
 | <a name="output_instance_profile_id"></a> [instance\_profile\_id](#output\_instance\_profile\_id) | ID of the instance profile |
 | <a name="output_instance_profile_name"></a> [instance\_profile\_name](#output\_instance\_profile\_name) | Name of the instance profile |
 <!-- END_TF_DOCS -->
+
+## Tests
+
+Unit tests use the built-in `terraform test` framework with a **mocked AWS
+provider**, so they run offline with no AWS credentials. They assert on
+plan-known values (the tf-label `id`, resource name/role/path pass-throughs,
+resource count, and the `enabled` toggle).
+
+```bash
+# Unit tests (mocked provider, no cloud calls)
+terraform init -backend=false
+terraform test -test-directory=tests/unit
+
+# Or via the Makefile
+make test-unit
+
+# Integration tests (require real AWS credentials)
+make test-integration
+```
