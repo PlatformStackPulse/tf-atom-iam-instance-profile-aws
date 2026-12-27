@@ -32,7 +32,7 @@ globally-unique identifier and standard tags.
 
 ```hcl
 module "instance_profile" {
-  source = "git::https://github.com/PlatformStackPulse/tf-atom-iam-instance-profile-aws.git?ref=v1.0.0"
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-iam-instance-profile-aws.git?ref=v1.1.0"
 
   # tf-label context
   namespace = "eg"
